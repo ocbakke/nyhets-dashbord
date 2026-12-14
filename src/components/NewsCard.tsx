@@ -87,6 +87,9 @@ const formatPublishedAt = (date: Date): string => (
 
 const NewsCard: React.FC<NewsCardProps> = ({ news, saving, statusError, onToggleHandled }) => {
   const handled = news.handled;
+  const handlingDialog = React.useRef<HTMLDialogElement>(null);
+  const dialogTitleId = React.useId();
+  const [draftOpened, setDraftOpened] = React.useState(false);
   const getPriorityTagClasses = (tag: PriorityTag): string => {
     switch (tag) {
       case PriorityTag.RED: return 'bg-red-700';
@@ -131,6 +134,18 @@ const NewsCard: React.FC<NewsCardProps> = ({ news, saving, statusError, onToggle
   const showExpandableDescription = Boolean(description);
   const publishedAt = formatPublishedAt(news.timestamp);
   const sourceLinkLabel = isStortinget ? 'Åpne hos Stortinget' : 'Kilde / Les saken';
+  const gmailUrl = new URL('https://mail.google.com/mail/');
+  gmailUrl.search = new URLSearchParams({
+    view: 'cm',
+    fs: '1',
+    su: `Til oppfølging: ${news.title}`,
+    body: [
+      'Hei! Kan du følge opp denne saken?',
+      news.title,
+      [news.source, publishedAt].join(' · '),
+      safeArticleUrl,
+    ].filter(Boolean).join('\n\n'),
+  }).toString();
 
   return (
     <div className="block h-full">
@@ -221,14 +236,22 @@ const NewsCard: React.FC<NewsCardProps> = ({ news, saving, statusError, onToggle
             <button
               type="button"
               className="handling-button flex-1"
-              aria-label={`Håndtert: ${news.title}`}
-              aria-pressed={handled ?? false}
+              aria-label={`${handled ? 'Håndtert' : 'Håndter sak'}: ${news.title}`}
+              aria-pressed={handled ? true : undefined}
+              aria-haspopup={handled === false ? 'dialog' : undefined}
               aria-busy={saving}
               disabled={saving || handled === null}
-              title={handled ? 'Angre markering' : 'Marker saken når den er fordelt eller skrevet ut'}
-              onClick={onToggleHandled}
+              title={handled ? 'Angre markering' : 'Fordel saken eller merk den som håndtert'}
+              onClick={() => {
+                if (handled) {
+                  onToggleHandled();
+                } else {
+                  setDraftOpened(false);
+                  handlingDialog.current?.showModal();
+                }
+              }}
             >
-              {handled === null ? 'Markering utilgjengelig' : saving ? 'Lagrer …' : handled ? '✓ Håndtert' : 'Merk som håndtert'}
+              {handled === null ? 'Markering utilgjengelig' : saving ? 'Lagrer …' : handled ? '✓ Håndtert' : 'Håndter sak'}
             </button>
             {safeArticleUrl ? (
               <a 
@@ -256,6 +279,40 @@ const NewsCard: React.FC<NewsCardProps> = ({ news, saving, statusError, onToggle
             )}
           </div>
           {statusError && <p role="alert" className="text-sm text-red-300">{statusError}</p>}
+          {handled === false && (
+            <dialog
+              ref={handlingDialog}
+              aria-labelledby={dialogTitleId}
+              className="handling-dialog"
+              onCancel={event => { if (saving) event.preventDefault(); }}
+            >
+              <h2 id={dialogTitleId} className="text-lg font-bold">Håndter sak</h2>
+              <p className="mt-1 mb-4 text-gray-300">{news.title}</p>
+              {draftOpened && (
+                <p role="status" className="mb-3 text-sm text-gray-300">
+                  Velg kollega og send i Gmail. Bekreft her når e-posten er sendt.
+                </p>
+              )}
+              <div className="flex flex-col gap-2">
+                {!saving && (
+                  <a
+                    className="gmail-action"
+                    href={gmailUrl.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setDraftOpened(true)}
+                  >
+                    {draftOpened ? 'Åpne Gmail på nytt ↗' : 'Fordel via Gmail ↗'}
+                  </a>
+                )}
+                <button type="button" className="handling-button" disabled={saving} onClick={onToggleHandled}>
+                  {saving ? 'Lagrer …' : draftOpened ? 'E-posten er sendt – merk som håndtert' : 'Bare merk som håndtert'}
+                </button>
+                <button type="button" disabled={saving} onClick={() => handlingDialog.current?.close()}>Avbryt</button>
+              </div>
+              {statusError && <p role="alert" className="mt-3 text-sm text-red-300">{statusError}</p>}
+            </dialog>
+          )}
         </div>
       </div>
     </div>

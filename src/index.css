@@ -83,6 +83,36 @@ button:focus-visible {
   cursor: wait;
 }
 
+.handling-dialog {
+  margin: auto;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 1.25rem;
+  border: 1px solid #475569;
+  border-radius: 0.75rem;
+  background: #111827;
+  color: #f9fafb;
+}
+
+.handling-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.gmail-action {
+  border-radius: 0.5rem;
+  padding: 0.65rem 1rem;
+  background: #1d4ed8;
+  color: white;
+  text-align: center;
+}
+
+.gmail-action:hover {
+  background: #1e40af;
+  color: white;
+}
+
 /* ==========================================================================
    Den svikefulle "@media (prefers-color-scheme: light)"-blokken er nå
    SLETTET. Velkommen til mørkemodus-diktaturet! 👑

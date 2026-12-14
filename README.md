@@ -70,7 +70,7 @@ Begge variablene er påkrevd for at appen skal starte.
 
 Kjør [SQL-migreringen](supabase/migrations/20261214173426_news_item_handling.sql) én gang i Supabase-prosjektet før utrulling av frontend. Den oppretter en egen tabell for markeringene. Alle med lesetilgang til en sak via dashbordet kan markere den og angre, også når dashbordet brukes uten innlogging.
 
-Klikk **Merk som håndtert** på sakskortet når saken er fordelt eller skrevet ut. Klikk **✓ Håndtert** for å angre. Andre på desken ser markeringen ved neste oppdatering, normalt innen ett minutt.
+Klikk **Håndter sak** på sakskortet. Velg **Bare merk som håndtert** når du tar saken selv. **Fordel via Gmail** åpner en ny fane med et utkast som inneholder tittel, kilde, publiseringstid og eventuell kildelenke. Velg kollega og send i Gmail, og bekreft deretter på sakskortet. Andre på desken ser markeringen ved neste oppdatering, normalt innen ett minutt. Klikk **✓ Håndtert** for å angre.
 
 ### Kommandoer
 
