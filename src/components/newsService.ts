@@ -12,7 +12,7 @@ type NewsItemRow = {
   gemini_reasoning: string | null;
   priority_tag: string | null;
   ai_summary: string | null;
-  news_item_handling?: { news_item_id: string | number } | null;
+  news_item_handling?: { news_item_id: string | number; handled_at?: string } | null;
 };
 
 const normalizePriorityTag = (tag: string | null): PriorityTag => {
@@ -51,12 +51,21 @@ export const triggerScraping = async (): Promise<void> => {
   console.log('Scraping completed successfully:', data);
 };
 
-export const setNewsHandled = async (id: string, handled: boolean): Promise<void> => {
+export const setNewsHandled = async (id: string, handled: boolean): Promise<Pick<NewsItem, 'handled' | 'handledAt'>> => {
   const markers = supabase.from('news_item_handling');
-  const { error } = handled
-    ? await markers.upsert({ news_item_id: id }, { ignoreDuplicates: true })
-    : await markers.delete().eq('news_item_id', id);
+  if (!handled) {
+    const { error } = await markers.delete().eq('news_item_id', id);
+    if (error) throw error;
+    return { handled: false, handledAt: null };
+  }
+
+  let { data, error } = await markers.upsert({ news_item_id: id }, { ignoreDuplicates: true }).select().maybeSingle();
+  if (!error && !data) {
+    // En annen på desken kan allerede ha markert saken. Behold det første tidspunktet.
+    ({ data, error } = await markers.select().eq('news_item_id', id).maybeSingle());
+  }
   if (error) throw error;
+  return { handled: data !== null, handledAt: data?.handled_at ? Date.parse(data.handled_at) : null };
 };
 
 export const fetchNews = async (): Promise<NewsItem[]> => {
@@ -68,7 +77,7 @@ export const fetchNews = async (): Promise<NewsItem[]> => {
     .order('published_at', { ascending: false })
     .limit(100);
 
-  let { data, error } = await readItems('*, news_item_handling(news_item_id)');
+  let { data, error } = await readItems('*, news_item_handling(*)');
   if (error?.code === 'PGRST200') {
     // Fortsett å vise nyhetsstrømmen hvis migreringen ennå ikke er installert.
     ({ data, error } = await readItems('*'));
@@ -91,6 +100,7 @@ export const fetchNews = async (): Promise<NewsItem[]> => {
     handled: item.id == null || item.news_item_handling === undefined
       ? null
       : item.news_item_handling !== null,
+    handledAt: item.news_item_handling?.handled_at ? Date.parse(item.news_item_handling.handled_at) : null,
     title: item.title || 'Uten tittel',
     source: item.source || 'Ukjent kilde',
     // Convert database timestamp string to JS Date object

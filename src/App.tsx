@@ -2,7 +2,7 @@ import './index.css';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PriorityTag, type NewsItem } from './types';
 import { fetchNews, setNewsHandled } from './components/newsService';
-import { REFRESH_INTERVAL_MS } from './constants';
+import { HANDLED_VISIBLE_IN_LATEST_MS, REFRESH_INTERVAL_MS } from './constants';
 import NewsCard from './components/NewsCard';
 import FilterControls from './components/FilterControls';
 
@@ -40,6 +40,7 @@ function App() {
   const [selectedFilter, setSelectedFilter] = useState<NewsFilter>('SISTE');
   const [selectedSource, setSelectedSource] = useState<string>('ALL');
   const [lastUpdated, setLastUpdated] = useState<string>('');
+  const [nowMs, setNowMs] = useState(Date.now);
 
   const notifiedNewsIds = useRef<Set<string>>(new Set());
   const [handlingFeedback, setHandlingFeedback] = useState<Record<string, 'saving' | 'error'>>({});
@@ -51,10 +52,10 @@ function App() {
     const handled = !news.handled;
     setHandlingFeedback(previous => ({ ...previous, [news.id]: 'saving' }));
     try {
-      await setNewsHandled(news.id, handled);
+      const handling = await setNewsHandled(news.id, handled);
       // En lesing som startet før lagringen kan inneholde gammel status.
       fetchVersion.current++;
-      setNewsItems(items => items.map(item => item.id === news.id ? { ...item, handled } : item));
+      setNewsItems(items => items.map(item => item.id === news.id ? { ...item, ...handling } : item));
       setHandlingFeedback(previous => {
         const next = { ...previous };
         delete next[news.id];
@@ -125,7 +126,10 @@ function App() {
 
   useEffect(() => {
     loadNews(); // Initial load
-    const intervalId = setInterval(loadNews, REFRESH_INTERVAL_MS); // Auto-refresh
+    const intervalId = setInterval(() => {
+      setNowMs(Date.now());
+      void loadNews();
+    }, REFRESH_INTERVAL_MS);
     return () => clearInterval(intervalId);
   }, [loadNews]);
 
@@ -143,9 +147,8 @@ function App() {
   }, [newsItems]);
 
   const filteredNews = React.useMemo(() => {
-    const now = new Date();
-    const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
-    let ageFilteredNews = newsItems.filter(news => news.timestamp.getTime() > threeDaysAgo.getTime());
+    const threeDaysAgo = nowMs - 3 * 24 * 60 * 60 * 1000;
+    let ageFilteredNews = newsItems.filter(news => news.timestamp.getTime() > threeDaysAgo);
     
     if (selectedSource !== 'ALL') {
       ageFilteredNews = ageFilteredNews.filter(news => news.source === selectedSource);
@@ -153,15 +156,17 @@ function App() {
     
     let result: NewsItem[] = [];
     if (selectedFilter === 'SISTE') {
-      // Henter de 9 nyeste sakene uansett score, deretter sorteres de med den nye utløpsdato-logikken!
-      const sortedByTimestampForLatest = [...ageFilteredNews].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+      const cutoff = nowMs - HANDLED_VISIBLE_IN_LATEST_MS;
+      const sortedByTimestampForLatest = ageFilteredNews
+        .filter(news => !news.handled || news.handledAt === null || news.handledAt > cutoff)
+        .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
       result = sortedByTimestampForLatest.slice(0, 9);
       return result.sort(sortNewsItems);
     } else {
       result = ageFilteredNews.filter(news => selectedFilter === 'ALL' || news.priorityTag === selectedFilter);
       return result.sort(sortNewsItems);
     }
-  }, [newsItems, selectedFilter, selectedSource]);
+  }, [newsItems, selectedFilter, selectedSource, nowMs]);
 
   return (
     <div className="dark min-h-screen bg-gray-900 text-gray-50 p-6 sm:p-8 md:p-10">

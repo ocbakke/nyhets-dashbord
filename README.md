@@ -49,7 +49,7 @@ Appen bruker både publiseringstid og AI-score for å løfte frem viktige saker.
 
 - Nye saker kan havne høyt basert på `geminiScore`
 - Saker eldre enn 5 timer mister denne topprioriteten i sorteringen
-- Filteret `Siste` viser de 9 nyeste sakene før de sorteres etter den interne prioriteringslogikken
+- Filteret `Siste` skjuler håndterte saker ved første minuttoppdatering etter at det har gått 15 minutter fra markering. De ni nyeste gjenværende sakene sorteres etter prioritet. Under `Alle` og i prioritetsfiltrene kan du fortsatt finne saken og angre markeringen innenfor dashbordets vanlige tidsvindu.
 
 Selve AI-scoren og `priorityTag` antas å være satt i backend før dataene lagres i Supabase.
 
@@ -68,7 +68,7 @@ Begge variablene er påkrevd for at appen skal starte.
 
 ### Felles markering av håndterte saker
 
-Kjør [SQL-migreringen](supabase/migrations/20261214173426_news_item_handling.sql) én gang i Supabase-prosjektet før utrulling av frontend. Den oppretter en egen tabell for markeringene. Alle med lesetilgang til en sak via dashbordet kan markere den og angre, også når dashbordet brukes uten innlogging.
+Kjør SQL-filene i `supabase/migrations/` i tidsrekkefølge ved oppsett. De oppretter markeringstabellen og legger til tidspunktet for hver markering. Saker som allerede er håndtert når tidsfeltet innføres, får 15 minutter fra migreringen. Alle med lesetilgang til en sak via dashbordet kan markere den og angre, også når dashbordet brukes uten innlogging.
 
 Klikk **Håndter sak** på sakskortet. Velg **Bare merk som håndtert** når du tar saken selv. **Fordel via Gmail** åpner en ny fane med et utkast som inneholder tittel, kilde, publiseringstid og eventuell kildelenke. Velg kollega og send i Gmail, og bekreft deretter på sakskortet. Andre på desken ser markeringen ved neste oppdatering, normalt innen ett minutt. Klikk **✓ Håndtert** for å angre.
 

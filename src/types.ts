@@ -11,6 +11,7 @@ export type PriorityTag = (typeof PriorityTag)[keyof typeof PriorityTag];
 export interface NewsItem {
   id: string;
   handled: boolean | null;
+  handledAt: number | null;
   title: string;
   source: string;
   timestamp: Date;

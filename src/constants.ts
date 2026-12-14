@@ -15,3 +15,4 @@ export const PRIORITY_THRESHOLDS = {
 };
 
 export const REFRESH_INTERVAL_MS = 60000;
+export const HANDLED_VISIBLE_IN_LATEST_MS = 15 * 60 * 1000;
