@@ -63,6 +63,26 @@ button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
 }
 
+.handling-button {
+  border-color: #64748b;
+  font-size: 0.875rem;
+}
+
+.handling-button[aria-pressed="true"] {
+  color: #a7f3d0;
+  background-color: #064e3b;
+  border-color: #34d399;
+}
+
+.handling-button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.handling-button[aria-busy="true"] {
+  cursor: wait;
+}
+
 /* ==========================================================================
    Den svikefulle "@media (prefers-color-scheme: light)"-blokken er nå
    SLETTET. Velkommen til mørkemodus-diktaturet! 👑

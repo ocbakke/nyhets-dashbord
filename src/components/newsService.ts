@@ -12,6 +12,7 @@ type NewsItemRow = {
   gemini_reasoning: string | null;
   priority_tag: string | null;
   ai_summary: string | null;
+  news_item_handling?: { news_item_id: string | number } | null;
 };
 
 const normalizePriorityTag = (tag: string | null): PriorityTag => {
@@ -50,17 +51,28 @@ export const triggerScraping = async (): Promise<void> => {
   console.log('Scraping completed successfully:', data);
 };
 
-/**
- * Fetches news items from the Supabase 'news_items' table.
- */
+export const setNewsHandled = async (id: string, handled: boolean): Promise<void> => {
+  const markers = supabase.from('news_item_handling');
+  const { error } = handled
+    ? await markers.upsert({ news_item_id: id }, { ignoreDuplicates: true })
+    : await markers.delete().eq('news_item_id', id);
+  if (error) throw error;
+};
+
 export const fetchNews = async (): Promise<NewsItem[]> => {
   console.log('Fetching news from Supabase...');
   
-  const { data, error } = await supabase
+  const readItems = (columns: string) => supabase
     .from('news_items')
-    .select('*')
+    .select(columns)
     .order('published_at', { ascending: false })
     .limit(100);
+
+  let { data, error } = await readItems('*, news_item_handling(news_item_id)');
+  if (error?.code === 'PGRST200') {
+    // Fortsett å vise nyhetsstrømmen hvis migreringen ennå ikke er installert.
+    ({ data, error } = await readItems('*'));
+  }
 
   if (error) {
     console.error('Supabase error:', error);
@@ -72,10 +84,13 @@ export const fetchNews = async (): Promise<NewsItem[]> => {
   }
 
   // Map Supabase (snake_case) fields to App (camelCase) interfaces
-  const rows = data as NewsItemRow[];
+  const rows = data as unknown as NewsItemRow[];
 
   return rows.map((item) => ({
     id: item.id?.toString() || Math.random().toString(), // Ensure ID is a string
+    handled: item.id == null || item.news_item_handling === undefined
+      ? null
+      : item.news_item_handling !== null,
     title: item.title || 'Uten tittel',
     source: item.source || 'Ukjent kilde',
     // Convert database timestamp string to JS Date object

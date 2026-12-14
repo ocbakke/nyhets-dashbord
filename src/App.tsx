@@ -1,7 +1,7 @@
 import './index.css';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PriorityTag, type NewsItem } from './types';
-import { fetchNews } from './components/newsService';
+import { fetchNews, setNewsHandled } from './components/newsService';
 import { REFRESH_INTERVAL_MS } from './constants';
 import NewsCard from './components/NewsCard';
 import FilterControls from './components/FilterControls';
@@ -42,6 +42,28 @@ function App() {
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
   const notifiedNewsIds = useRef<Set<string>>(new Set());
+  const [handlingFeedback, setHandlingFeedback] = useState<Record<string, 'saving' | 'error'>>({});
+  const fetchVersion = useRef(0);
+
+  const toggleHandled = async (news: NewsItem) => {
+    if (news.handled === null || handlingFeedback[news.id] === 'saving') return;
+
+    const handled = !news.handled;
+    setHandlingFeedback(previous => ({ ...previous, [news.id]: 'saving' }));
+    try {
+      await setNewsHandled(news.id, handled);
+      // En lesing som startet før lagringen kan inneholde gammel status.
+      fetchVersion.current++;
+      setNewsItems(items => items.map(item => item.id === news.id ? { ...item, handled } : item));
+      setHandlingFeedback(previous => {
+        const next = { ...previous };
+        delete next[news.id];
+        return next;
+      });
+    } catch {
+      setHandlingFeedback(previous => ({ ...previous, [news.id]: 'error' }));
+    }
+  };
 
   // Funksjon for varsler (Apple-sikret)
   const requestNotificationPermission = async () => {
@@ -63,16 +85,18 @@ function App() {
 
   // Funksjon for å hente nyheter fra databasen
   const loadNews = useCallback(async () => {
+    const version = ++fetchVersion.current;
     setLoading(true);
     setError(null);
     try {
       const fetchedNews = await fetchNews();
+      if (version !== fetchVersion.current) return;
       setNewsItems(fetchedNews);
       setLastUpdated(new Date().toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 
       // Varslingslogikk (Apple-sikret)
       fetchedNews.forEach((article) => {
-        if (article.geminiScore >= 7 && !notifiedNewsIds.current.has(article.id)) {
+        if (!article.handled && article.geminiScore >= 7 && !notifiedNewsIds.current.has(article.id)) {
           if (typeof window !== 'undefined' && 'Notification' in window && window.Notification && window.Notification.permission === "granted") {
             const notification = new window.Notification(`🚨 Score: ${article.geminiScore}/10 - ${article.source}`, {
               body: article.title,
@@ -87,6 +111,7 @@ function App() {
         }
       });
     } catch (e: unknown) {
+      if (version !== fetchVersion.current) return;
       if (e instanceof Error) {
         setError(`Kunne ikke hente nyheter: ${e.message}`);
       } else {
@@ -205,7 +230,13 @@ function App() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredNews.map((news) => (
-            <NewsCard key={news.id} news={news} />
+            <NewsCard
+              key={news.id}
+              news={news}
+              saving={handlingFeedback[news.id] === 'saving'}
+              statusError={handlingFeedback[news.id] === 'error' ? 'Kunne ikke lagre markeringen. Prøv igjen.' : undefined}
+              onToggleHandled={() => toggleHandled(news)}
+            />
           ))}
         </div>
       )}

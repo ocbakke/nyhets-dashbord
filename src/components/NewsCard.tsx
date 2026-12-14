@@ -4,6 +4,9 @@ import { formatRelativeTime } from './newsService';
 
 interface NewsCardProps {
   news: NewsItem;
+  saving: boolean;
+  statusError?: string;
+  onToggleHandled: () => void;
 }
 
 interface ExpandableInfoPanelProps {
@@ -40,10 +43,9 @@ const getSourceLogoUrl = (source: string) => {
   if (source.includes('Sykehuset')) return 'https://www.google.com/s2/favicons?domain=sykehuset-ostfold.no&sz=128';
   if (source.includes('NRK')) return 'https://www.google.com/s2/favicons?domain=nrk.no&sz=128';
   if (source.includes('Varsom')) return 'https://www.google.com/s2/favicons?domain=varsom.no&sz=128';
-  if (source.includes('Østfold Kollektivtrafikk')) return 'https://www.google.com/s2/favicons?domain=ostfold-kollektiv.no&sz=128';
   if (source.includes('Bane NOR')) return 'https://www.google.com/s2/favicons?domain=banenor.no&sz=128';
   if (source.includes('Tolletaten')) return 'https://www.google.com/s2/favicons?domain=toll.no&sz=128';
-  if (source.includes('Østfold fylkeskommune') || source.includes('ØFK')) return 'https://upload.wikimedia.org/wikipedia/commons/a/a2/%C3%98stfold_v%C3%A5pen.svg';
+  if (normalizedSource.includes('østfold kollektivtrafikk') || normalizedSource.includes('østfold fylkeskommune') || normalizedSource.includes('øfk')) return 'https://upload.wikimedia.org/wikipedia/commons/a/a2/%C3%98stfold_v%C3%A5pen.svg';
   if (source.includes('HRS') || source.includes('Hovedredningssentralen')) return 'https://www.google.com/s2/favicons?domain=hovedredningssentralen.no&sz=128';
   if (source.includes('110') || source.includes('Brann')) return 'https://www.google.com/s2/favicons?domain=ost110.no&sz=128';
   
@@ -83,7 +85,8 @@ const formatPublishedAt = (date: Date): string => (
   })
 );
 
-const NewsCard: React.FC<NewsCardProps> = ({ news }) => {
+const NewsCard: React.FC<NewsCardProps> = ({ news, saving, statusError, onToggleHandled }) => {
+  const handled = news.handled;
   const getPriorityTagClasses = (tag: PriorityTag): string => {
     switch (tag) {
       case PriorityTag.RED: return 'bg-red-700';
@@ -117,7 +120,7 @@ const NewsCard: React.FC<NewsCardProps> = ({ news }) => {
   const fiveMinMs = 5 * 60 * 1000;
   const isRecent = timeDiffMs < fiveMinMs;
   
-  const triggerAlarm = isRed && isRecent;
+  const triggerAlarm = isRed && isRecent && !handled;
 
   const isStortinget = isStortingetSource(news.source);
   const aiSummary = news.ai_summary?.trim() || '';
@@ -215,6 +218,18 @@ const NewsCard: React.FC<NewsCardProps> = ({ news }) => {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="button"
+              className="handling-button flex-1"
+              aria-label={`Håndtert: ${news.title}`}
+              aria-pressed={handled ?? false}
+              aria-busy={saving}
+              disabled={saving || handled === null}
+              title={handled ? 'Angre markering' : 'Marker saken når den er fordelt eller skrevet ut'}
+              onClick={onToggleHandled}
+            >
+              {handled === null ? 'Markering utilgjengelig' : saving ? 'Lagrer …' : handled ? '✓ Håndtert' : 'Merk som håndtert'}
+            </button>
             {safeArticleUrl ? (
               <a 
                 href={safeArticleUrl} 
@@ -240,6 +255,7 @@ const NewsCard: React.FC<NewsCardProps> = ({ news }) => {
               </span>
             )}
           </div>
+          {statusError && <p role="alert" className="text-sm text-red-300">{statusError}</p>}
         </div>
       </div>
     </div>
