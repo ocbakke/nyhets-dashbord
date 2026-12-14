@@ -68,7 +68,7 @@ Begge variablene er påkrevd for at appen skal starte.
 
 ### Felles markering av håndterte saker
 
-Kjør [SQL-migreringen](supabase/migrations/20261214000000_news_item_handling.sql) én gang i Supabase-prosjektet før utrulling av frontend. Den oppretter en egen tabell for markeringene. Alle med lesetilgang til en sak via dashbordet kan markere den og angre, også når dashbordet brukes uten innlogging.
+Kjør [SQL-migreringen](supabase/migrations/20261214173426_news_item_handling.sql) én gang i Supabase-prosjektet før utrulling av frontend. Den oppretter en egen tabell for markeringene. Alle med lesetilgang til en sak via dashbordet kan markere den og angre, også når dashbordet brukes uten innlogging.
 
 Klikk **Merk som håndtert** på sakskortet når saken er fordelt eller skrevet ut. Klikk **✓ Håndtert** for å angre. Andre på desken ser markeringen ved neste oppdatering, normalt innen ett minutt.
 
